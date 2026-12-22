@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase.js';
 const RUNNERS = [
     'inf.obf.js',
     'bt.obf.js',
-    'bd.obf.js',
+    'ksv.obf.js',
     't.obf.js'
 ];
 
