@@ -18,15 +18,29 @@ function validRunner(runner) {
     return RUNNERS.includes(runner);
 }
 
-function validData(body, creating = false) {
+function validData(body) {
     return (
         validName(body.name) &&
         typeof body.exp === 'string' &&
         Number.isFinite(Date.parse(body.exp)) &&
         validRunner(body.runner) &&
-        Number.isInteger(body.quota) &&
-        body.quota >= 0
+        Number.isInteger(Number(body.quota)) &&
+        Number(body.quota) >= 0
     );
+}
+
+function databaseError(error, operation) {
+    console.error(`[TOKET] ${operation} failed:`, {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint
+    });
+
+    return {
+        error: 'Database error',
+        code: error.code || 'UNKNOWN'
+    };
 }
 
 export default async function handler(req, res) {
@@ -39,6 +53,7 @@ export default async function handler(req, res) {
 
     try {
 
+        // GET: Ambil daftar token
         if (req.method === 'GET') {
 
             const { data, error } = await supabase
@@ -46,7 +61,12 @@ export default async function handler(req, res) {
                 .select('name,exp,runner,quota')
                 .order('name');
 
-            if (error) throw error;
+            if (error) {
+                console.error('[TOKET] GET:', error);
+                return res.status(500).json(
+                    databaseError(error, 'GET')
+                );
+            }
 
             return res.status(200).json({
                 success: true,
@@ -55,6 +75,7 @@ export default async function handler(req, res) {
             });
         }
 
+        // POST: Tambah token
         if (req.method === 'POST') {
 
             const body = req.body || {};
@@ -68,20 +89,25 @@ export default async function handler(req, res) {
             const { error } = await supabase
                 .from('tokens')
                 .insert({
-                    name: body.name,
+                    name: body.name.trim(),
                     exp: new Date(body.exp).toISOString(),
                     runner: body.runner,
-                    quota: body.quota
+                    quota: Number(body.quota)
                 });
 
             if (error) {
-                return res.status(
-                    error.code === '23505' ? 409 : 500
-                ).json({
-                    error: error.code === '23505'
-                        ? 'Token sudah digunakan'
-                        : 'Database error'
-                });
+
+                console.error('[TOKET] INSERT:', error);
+
+                if (error.code === '23505') {
+                    return res.status(409).json({
+                        error: 'Token sudah digunakan'
+                    });
+                }
+
+                return res.status(500).json(
+                    databaseError(error, 'INSERT')
+                );
             }
 
             return res.status(201).json({
@@ -89,6 +115,7 @@ export default async function handler(req, res) {
             });
         }
 
+        // PUT: Edit token
         if (req.method === 'PUT') {
 
             const body = req.body || {};
@@ -104,15 +131,20 @@ export default async function handler(req, res) {
                 .update({
                     exp: new Date(body.exp).toISOString(),
                     runner: body.runner,
-                    quota: body.quota,
+                    quota: Number(body.quota),
                     updated_at: new Date().toISOString()
                 })
                 .eq('name', body.name)
                 .select('name');
 
-            if (error) throw error;
+            if (error) {
+                console.error('[TOKET] UPDATE:', error);
+                return res.status(500).json(
+                    databaseError(error, 'UPDATE')
+                );
+            }
 
-            if (!data.length) {
+            if (!data?.length) {
                 return res.status(404).json({
                     error: 'Token tidak ditemukan'
                 });
@@ -123,6 +155,7 @@ export default async function handler(req, res) {
             });
         }
 
+        // DELETE: Hapus token
         if (req.method === 'DELETE') {
 
             const name = req.body?.name;
@@ -139,9 +172,14 @@ export default async function handler(req, res) {
                 .eq('name', name)
                 .select('name');
 
-            if (error) throw error;
+            if (error) {
+                console.error('[TOKET] DELETE:', error);
+                return res.status(500).json(
+                    databaseError(error, 'DELETE')
+                );
+            }
 
-            if (!data.length) {
+            if (!data?.length) {
                 return res.status(404).json({
                     error: 'Token tidak ditemukan'
                 });
@@ -152,10 +190,7 @@ export default async function handler(req, res) {
             });
         }
 
-        res.setHeader(
-            'Allow',
-            'GET, POST, PUT, DELETE'
-        );
+        res.setHeader('Allow', 'GET, POST, PUT, DELETE');
 
         return res.status(405).json({
             error: 'Method not allowed'
@@ -163,7 +198,7 @@ export default async function handler(req, res) {
 
     } catch (error) {
 
-        console.error(error);
+        console.error('[TOKET] Unexpected error:', error);
 
         return res.status(500).json({
             error: 'Server error'
