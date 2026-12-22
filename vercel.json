@@ -18,5 +18,10 @@
       "source": "/cukikopendo/val_toc.js",
       "destination": "/api/val_toc"
     }
-  ]
+  ],
+  "functions": {
+    "api/val_toc.js": {
+      "includeFiles": "private/runner/*.js"
+    }
+  }
 }

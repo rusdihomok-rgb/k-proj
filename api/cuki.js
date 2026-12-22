@@ -26,7 +26,7 @@ export default async function handler(req, res) {
 
     const { data, error } = await supabase
       .from('tokens')
-      .select('name,exp,url,quota')
+      .select('name,exp,runner,quota')
       .order('name');
 
     if (error) throw error;

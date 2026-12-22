@@ -183,6 +183,7 @@
                 </div>
             </section>
 
+
             <!-- TAMBAH TOKEN -->
             <section class="panel">
                 <h2>Tambah Token</h2>
@@ -193,7 +194,20 @@
 
                     <input id="newExp" type="datetime-local">
 
-                    <input id="newUrl" placeholder="URL GitHub Raw">
+                    <select id="newRunner">
+                        <option value="inf.obf.js">
+                            Info Runner
+                        </option>
+                        <option value="bt.obf.js">
+                            BT Runner
+                        </option>
+                        <option value="ksv.obf.js">
+                            KSV Runner
+                        </option>
+                        <option value="t.obf.js">
+                            T Runner
+                        </option>
+                    </select>
 
                     <input id="newQuota" type="number" min="0" placeholder="Jumlah Kuota">
 
@@ -203,6 +217,7 @@
                     + Tambahkan Token
                 </button>
             </section>
+
 
             <!-- TOKEN LIST -->
             <section class="panel">
@@ -219,12 +234,11 @@
 
                 <div class="table-wrap">
                     <table>
-
                         <thead>
                             <tr>
                                 <th>Nama Token</th>
                                 <th>Expired</th>
-                                <th>URL GitHub</th>
+                                <th>Runner</th>
                                 <th>Quota</th>
                                 <th>Aksi</th>
                             </tr>
@@ -302,21 +316,17 @@
             }
         }
 
-        // RENDER TOKEN
+
         function renderTokens(tokens) {
             const tbody = $("tokenBody");
-
             tbody.replaceChildren();
 
             for (const token of tokens) {
-
                 const tr = document.createElement("tr");
 
-                // Nama
                 const nameCell = document.createElement("td");
                 nameCell.textContent = token.name;
 
-                // Expired
                 const expCell = document.createElement("td");
                 const exp = document.createElement("input");
 
@@ -327,16 +337,24 @@
 
                 expCell.append(exp);
 
-                // URL
-                const urlCell = document.createElement("td");
-                const url = document.createElement("input");
+                const runnerCell = document.createElement("td");
+                const runner = document.createElement("select");
 
-                url.type = "url";
-                url.value = token.url;
+                [
+                    ["inf.obf.js", "Info Runner"],
+                    ["bt.obf.js", "BT Runner"],
+                    ["ksv.obf.js", "KSV Runner"],
+                    ["t.obf.js", "T Runner"]
+                ].forEach(([value, label]) => {
+                    const option = document.createElement("option");
+                    option.value = value;
+                    option.textContent = label;
+                    runner.append(option);
+                });
 
-                urlCell.append(url);
+                runner.value = token.runner || "inf.obf.js";
+                runnerCell.append(runner);
 
-                // Quota
                 const quotaCell = document.createElement("td");
                 const quota = document.createElement("input");
 
@@ -346,25 +364,22 @@
 
                 quotaCell.append(quota);
 
-                // Actions
                 const actionCell = document.createElement("td");
                 const actions = document.createElement("div");
 
                 actions.className = "actions";
 
                 const save = document.createElement("button");
-
                 save.textContent = "Simpan";
 
                 save.onclick = () => updateToken(
                     token.name,
                     exp.value,
-                    url.value,
+                    runner.value,
                     quota.value
                 );
 
                 const del = document.createElement("button");
-
                 del.textContent = "Hapus";
                 del.className = "danger";
 
@@ -376,7 +391,7 @@
                 tr.append(
                     nameCell,
                     expCell,
-                    urlCell,
+                    runnerCell,
                     quotaCell,
                     actionCell
                 );
@@ -402,7 +417,7 @@
             }
         }
 
-        // TAMBAH TOKEN
+
         async function createToken() {
             try {
                 const exp = $("newExp").value;
@@ -412,8 +427,11 @@
                     throw new Error("Tanggal expired tidak valid");
                 }
 
-                if (quota === "" || !Number.isInteger(Number(quota)) ||
-                    Number(quota) < 0) {
+                if (
+                    quota === "" ||
+                    !Number.isInteger(Number(quota)) ||
+                    Number(quota) < 0
+                ) {
                     throw new Error("Quota tidak valid");
                 }
 
@@ -423,7 +441,7 @@
                     {
                         name: $("newName").value.trim(),
                         exp: new Date(exp).toISOString(),
-                        url: $("newUrl").value.trim(),
+                        runner: $("newRunner").value,
                         quota: Number(quota)
                     }
                 );
@@ -433,7 +451,7 @@
 
                 $("newName").value = "";
                 $("newExp").value = "";
-                $("newUrl").value = "";
+                $("newRunner").value = "inf.obf.js";
                 $("newQuota").value = "";
 
                 await refreshTokens();
@@ -443,16 +461,18 @@
             }
         }
 
-        // UPDATE TOKEN
-        async function updateToken(name, exp, url, quota) {
+
+        async function updateToken(name, exp, runner, quota) {
             try {
                 if (!exp || !Number.isFinite(Date.parse(exp))) {
                     throw new Error("Tanggal expired tidak valid");
                 }
 
-                if (quota === "" ||
+                if (
+                    quota === "" ||
                     !Number.isInteger(Number(quota)) ||
-                    Number(quota) < 0) {
+                    Number(quota) < 0
+                ) {
                     throw new Error("Quota tidak valid");
                 }
 
@@ -462,7 +482,7 @@
                     {
                         name,
                         exp: new Date(exp).toISOString(),
-                        url,
+                        runner,
                         quota: Number(quota)
                     }
                 );
