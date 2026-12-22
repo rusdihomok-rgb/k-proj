@@ -2,7 +2,19 @@
 import { supabase } from '../lib/supabase.js';
 
 export default async function handler(req, res) {
+  // CORS untuk loader dari website lain
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader(
+    'Access-Control-Allow-Headers',
+    'Content-Type'
+  );
   res.setHeader('Cache-Control', 'no-store');
+
+  // Tangani preflight browser
+  if (req.method === 'OPTIONS') {
+    return res.status(204).end();
+  }
 
   if (req.method !== 'POST') {
     return res.status(405).json({
@@ -30,7 +42,7 @@ export default async function handler(req, res) {
     );
 
     if (error) {
-      console.error(error);
+      console.error('Supabase error:', error);
 
       return res.status(500).json({
         valid: false,
@@ -38,14 +50,17 @@ export default async function handler(req, res) {
       });
     }
 
-    if (!data.valid) {
-      return res.status(403).json(data);
+    if (!data || !data.valid) {
+      return res.status(403).json({
+        valid: false,
+        error: data?.error || 'Token invalid'
+      });
     }
 
     return res.status(200).json(data);
 
   } catch (error) {
-    console.error(error);
+    console.error('Validation error:', error);
 
     return res.status(500).json({
       valid: false,
