@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Token Manager</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 24px;
+            font-family: Arial, sans-serif;
+            background: #10131b;
+            color: white;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: auto;
+        }
+
+        .panel {
+            background: #1b2130;
+            padding: 22px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            border: 1px solid #30394a;
+        }
+
+        input,
+        button {
+            width: 100%;
+            padding: 11px;
+            margin: 5px 0;
+            border-radius: 6px;
+            border: 1px solid #394153;
+            font-size: 14px;
+        }
+
+        input {
+            background: #111827;
+            color: white;
+            outline: none;
+        }
+
+        input:focus {
+            border-color: #3b82f6;
+        }
+
+        button {
+            background: #2563eb;
+            color: white;
+            cursor: pointer;
+            border: none;
+            font-weight: bold;
+        }
+
+        button:hover {
+            opacity: .85;
+        }
+
+        .danger {
+            background: #dc2626;
+        }
+
+        .success {
+            background: #16a34a;
+        }
+
+        .secondary {
+            background: #475569;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            min-width: 850px;
+            border-collapse: collapse;
+        }
+
+        th,
+        td {
+            padding: 10px;
+            border-bottom: 1px solid #394153;
+            text-align: left;
+        }
+
+        th {
+            color: #93c5fd;
+        }
+
+        .actions {
+            display: flex;
+            gap: 5px;
+        }
+
+        .actions button {
+            min-width: 75px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        .status {
+            color: #93c5fd;
+            font-size: 13px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header button {
+            width: auto;
+        }
+
+        @media(max-width: 600px) {
+            body {
+                padding: 12px;
+            }
+
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .header {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+
+        <!-- LOGIN -->
+        <section id="loginSection" class="panel">
+            <h2>Admin Login</h2>
+
+            <input id="username" type="text" placeholder="Username Admin" autocomplete="username">
+
+            <input id="password" type="password" placeholder="Password Admin" autocomplete="current-password">
+
+            <button id="loginBtn" onclick="login()">
+                Masuk Dashboard
+            </button>
+
+            <p id="loginMessage" class="status"></p>
+        </section>
+
+        <!-- DASHBOARD -->
+        <main id="dashboard" class="hidden">
+
+            <section class="panel">
+                <div class="header">
+                    <div>
+                        <h1>Token Manager</h1>
+                        <p class="status">Admin Control Panel</p>
+                    </div>
+
+                    <button class="danger" onclick="logout()">
+                        Logout
+                    </button>
+                </div>
+            </section>
+
+            <!-- TAMBAH TOKEN -->
+            <section class="panel">
+                <h2>Tambah Token</h2>
+
+                <div class="form-grid">
+
+                    <input id="newName" placeholder="Nama Token">
+
+                    <input id="newExp" type="datetime-local">
+
+                    <input id="newUrl" placeholder="URL GitHub Raw">
+
+                    <input id="newQuota" type="number" min="0" placeholder="Jumlah Kuota">
+
+                </div>
+
+                <button class="success" onclick="createToken()">
+                    + Tambahkan Token
+                </button>
+            </section>
+
+            <!-- TOKEN LIST -->
+            <section class="panel">
+
+                <div class="header">
+                    <h2>Daftar Token</h2>
+
+                    <button class="secondary" onclick="refreshTokens()">
+                        Refresh
+                    </button>
+                </div>
+
+                <p id="message" class="status"></p>
+
+                <div class="table-wrap">
+                    <table>
+
+                        <thead>
+                            <tr>
+                                <th>Nama Token</th>
+                                <th>Expired</th>
+                                <th>URL GitHub</th>
+                                <th>Quota</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="tokenBody"></tbody>
+
+                    </table>
+                </div>
+
+            </section>
+
+        </main>
+
+    </div>
+
+    <script>
+        const BASE = "/cukikopendo";
+
+        const ENDPOINT = {
+            login: BASE + "/cuki.js",
+            logout: BASE + "/cuko.js",
+            tokens: BASE + "/toket.js"
+        };
+
+        const $ = id => document.getElementById(id);
+
+        async function request(url, method, body) {
+            const response = await fetch(url, {
+                method,
+                credentials: "same-origin",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: body ? JSON.stringify(body) : undefined,
+                cache: "no-store"
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Request gagal");
+            }
+
+            return data;
+        }
+
+        // LOGIN
+        async function login() {
+            const btn = $("loginBtn");
+
+            btn.disabled = true;
+            btn.textContent = "Memeriksa...";
+
+            try {
+                const data = await request(
+                    ENDPOINT.login,
+                    "POST",
+                    {
+                        username: $("username").value.trim(),
+                        password: $("password").value
+                    }
+                );
+
+                $("loginSection").classList.add("hidden");
+                $("dashboard").classList.remove("hidden");
+
+                renderTokens(data.tokens);
+
+            } catch (error) {
+                $("loginMessage").textContent = error.message;
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Masuk Dashboard";
+            }
+        }
+
+        // RENDER TOKEN
+        function renderTokens(tokens) {
+            const tbody = $("tokenBody");
+
+            tbody.replaceChildren();
+
+            for (const token of tokens) {
+
+                const tr = document.createElement("tr");
+
+                // Nama
+                const nameCell = document.createElement("td");
+                nameCell.textContent = token.name;
+
+                // Expired
+                const expCell = document.createElement("td");
+                const exp = document.createElement("input");
+
+                exp.type = "datetime-local";
+                exp.value = new Date(token.exp)
+                    .toISOString()
+                    .slice(0, 16);
+
+                expCell.append(exp);
+
+                // URL
+                const urlCell = document.createElement("td");
+                const url = document.createElement("input");
+
+                url.type = "url";
+                url.value = token.url;
+
+                urlCell.append(url);
+
+                // Quota
+                const quotaCell = document.createElement("td");
+                const quota = document.createElement("input");
+
+                quota.type = "number";
+                quota.min = "0";
+                quota.value = token.quota;
+
+                quotaCell.append(quota);
+
+                // Actions
+                const actionCell = document.createElement("td");
+                const actions = document.createElement("div");
+
+                actions.className = "actions";
+
+                const save = document.createElement("button");
+
+                save.textContent = "Simpan";
+
+                save.onclick = () => updateToken(
+                    token.name,
+                    exp.value,
+                    url.value,
+                    quota.value
+                );
+
+                const del = document.createElement("button");
+
+                del.textContent = "Hapus";
+                del.className = "danger";
+
+                del.onclick = () => deleteToken(token.name);
+
+                actions.append(save, del);
+                actionCell.append(actions);
+
+                tr.append(
+                    nameCell,
+                    expCell,
+                    urlCell,
+                    quotaCell,
+                    actionCell
+                );
+
+                tbody.append(tr);
+            }
+        }
+
+        // REFRESH
+        async function refreshTokens() {
+            try {
+                const data = await request(
+                    ENDPOINT.tokens,
+                    "GET"
+                );
+
+                renderTokens(data.tokens);
+
+                $("message").textContent = "Data berhasil diperbarui.";
+
+            } catch (error) {
+                $("message").textContent = error.message;
+            }
+        }
+
+        // TAMBAH TOKEN
+        async function createToken() {
+            try {
+                const exp = $("newExp").value;
+                const quota = $("newQuota").value;
+
+                if (!exp || !Number.isFinite(Date.parse(exp))) {
+                    throw new Error("Tanggal expired tidak valid");
+                }
+
+                if (quota === "" || !Number.isInteger(Number(quota)) ||
+                    Number(quota) < 0) {
+                    throw new Error("Quota tidak valid");
+                }
+
+                await request(
+                    ENDPOINT.tokens,
+                    "POST",
+                    {
+                        name: $("newName").value.trim(),
+                        exp: new Date(exp).toISOString(),
+                        url: $("newUrl").value.trim(),
+                        quota: Number(quota)
+                    }
+                );
+
+                $("message").textContent =
+                    "Token berhasil ditambahkan!";
+
+                $("newName").value = "";
+                $("newExp").value = "";
+                $("newUrl").value = "";
+                $("newQuota").value = "";
+
+                await refreshTokens();
+
+            } catch (error) {
+                $("message").textContent = error.message;
+            }
+        }
+
+        // UPDATE TOKEN
+        async function updateToken(name, exp, url, quota) {
+            try {
+                if (!exp || !Number.isFinite(Date.parse(exp))) {
+                    throw new Error("Tanggal expired tidak valid");
+                }
+
+                if (quota === "" ||
+                    !Number.isInteger(Number(quota)) ||
+                    Number(quota) < 0) {
+                    throw new Error("Quota tidak valid");
+                }
+
+                await request(
+                    ENDPOINT.tokens,
+                    "PUT",
+                    {
+                        name,
+                        exp: new Date(exp).toISOString(),
+                        url,
+                        quota: Number(quota)
+                    }
+                );
+
+                $("message").textContent =
+                    "Token " + name + " berhasil diperbarui!";
+
+                await refreshTokens();
+
+            } catch (error) {
+                $("message").textContent = error.message;
+            }
+        }
+
+        // HAPUS TOKEN
+        async function deleteToken(name) {
+            if (!confirm("Yakin ingin menghapus token " + name + "?")) {
+                return;
+            }
+
+            try {
+                await request(
+                    ENDPOINT.tokens,
+                    "DELETE",
+                    { name }
+                );
+
+                $("message").textContent =
+                    "Token " + name + " berhasil dihapus!";
+
+                await refreshTokens();
+
+            } catch (error) {
+                $("message").textContent = error.message;
+            }
+        }
+
+        // LOGOUT
+        async function logout() {
+            try {
+                await request(
+                    ENDPOINT.logout,
+                    "POST"
+                );
+
+                location.reload();
+
+            } catch (error) {
+                $("message").textContent = error.message;
+            }
+        }
+    </script>
+
+</body>
+
+</html>

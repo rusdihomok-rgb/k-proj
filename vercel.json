@@ -1,0 +1,22 @@
+
+{
+  "version": 2,
+  "rewrites": [
+    {
+      "source": "/cukikopendo/cuki.js",
+      "destination": "/api/cuki"
+    },
+    {
+      "source": "/cukikopendo/cuko.js",
+      "destination": "/api/cuko"
+    },
+    {
+      "source": "/cukikopendo/toket.js",
+      "destination": "/api/toket"
+    },
+    {
+      "source": "/cukikopendo/val_toc.js",
+      "destination": "/api/val_toc"
+    }
+  ]
+}
