@@ -15,7 +15,7 @@ export default async function handler(req, res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
 
     if (req.method === 'OPTIONS') {
         return res.status(204).end();
@@ -42,7 +42,6 @@ export default async function handler(req, res) {
             });
         }
 
-        // Validasi token dan konsumsi kuota
         const { data, error } = await supabase.rpc(
             'consume_token',
             {
@@ -51,7 +50,7 @@ export default async function handler(req, res) {
         );
 
         if (error) {
-            console.error(error);
+            console.error('Database error:', error);
 
             return res.status(500).json({
                 valid: false,
@@ -68,7 +67,6 @@ export default async function handler(req, res) {
 
         const runner = data.runner;
 
-        // Batasi hanya runner yang diizinkan
         if (!RUNNERS.includes(runner)) {
             return res.status(500).json({
                 valid: false,
@@ -88,13 +86,12 @@ export default async function handler(req, res) {
             'utf8'
         );
 
-        return res.status(200).json({
-            valid: true,
-            runner,
-            exp: data.exp,
-            remaining: data.remaining,
-            source
-        });
+        res.setHeader(
+            'Content-Type',
+            'text/plain; charset=utf-8'
+        );
+
+        return res.status(200).send(source);
 
     } catch (error) {
 
